@@ -1,5 +1,5 @@
 param(
-    [string]$Version = $(if ($env:VERSION) { $env:VERSION } else { "1.0.0" }),
+    [string]$Version = $(if ($env:VERSION) { $env:VERSION } else { (Get-Content -Raw (Join-Path $PSScriptRoot "VERSION")).Trim() }),
     [string]$Commit = $(if ($env:COMMIT) { $env:COMMIT } else { "source-build" }),
     [string]$OutDir = "dist"
 )

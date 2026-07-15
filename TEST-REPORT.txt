@@ -1,31 +1,35 @@
-CodexScope v1.0.0 - Test Report
-================================
+CodexScope v1.0.1 - Validation Report
+====================================
 
-Build identity
---------------
-Version:       1.0.0
-Source ID:     src-21c6b2fc5e20
-Build time:    2026-07-15T14:53:25Z
-Primary EXE:   CodexScope-v1.0.0-windows-x64.exe
-Target:        Windows x64, PE32+, GUI subsystem
+Release scope
+-------------
+Version:       1.0.1
+Release date:  2026-07-15
+Source tag:    v1.0.1
+Target:        Windows x64, GUI and Console PE32+ executables
 Toolchain:     Go 1.23.2, CGO disabled, trimpath enabled
 Code signing:  None
+
+Version 1.0.1 is a documentation and repository-management release. The
+analyzer, report schema, local HTTP API, and production web assets are unchanged
+from 1.0.0. The release adds Git history/tags, a reorganized README, a Japanese
+usage guide, operation-specific screenshots, a reproducible screenshot helper,
+and a VERSION file used by both build scripts.
 
 Test environment
 ----------------
 Host:          Linux x86-64 container
-Kernel:        Linux 4.4.0
+Go:            1.23.2
 Node.js:       22.16.0
-Playwright:    1.57.0
 Chromium:      144.0.7559.96
+Python:        3.13
 
-Automated test results
-----------------------
+Automated code validation
+-------------------------
 1. go test -count=1 -v ./...
    Result: PASS
    Top-level tests: 14
    Table-driven subtests: 14
-   Total PASS records: 28
 
 2. go test -race -count=1 ./...
    Result: PASS
@@ -37,43 +41,35 @@ Automated test results
 4. node --check web/app.js
    Result: PASS
 
-5. Coverage
-   Analyzer package: 80.3% of statements
-   Whole project:    67.9% of statements
+5. Statement coverage
+   Analyzer package: 80.3%
+   Whole project:    67.9%
 
 Covered behavior
 ----------------
 - CODEX_HOME detection and missing-directory behavior
 - Streaming rollout JSONL parsing
-- Cumulative token counter deltas
-- Counter reset segmentation
-- Auto-review classification
-- Guardian child-to-parent usage attribution
+- Cumulative token counter deltas and counter resets
+- Auto-review classification and parent-thread attribution
 - Other subagent separation
 - Guardian assessment deduplication and final status merge
 - Compaction event deduplication
 - Date-range and archived-session filters
-- Trailing partial JSONL line handling
-- Oversized line handling
+- Trailing partial and oversized JSONL line handling
 - SQLite and WAL header inspection
-- Command normalization through cmd, PowerShell, and POSIX shell wrappers
-- Command risk/recommendation classification
-- Publication-safe command redaction
-- Path, title, originator, project, and session-ID anonymization
-- JSON report generation
-- UTF-8 BOM CSV generation
+- Command normalization and risk/recommendation classification
+- Publication-safe command, path, title, and session anonymization
+- JSON report generation and UTF-8 BOM CSV generation
 - Local API token authentication
-- HTTP method restrictions
-- Content Security Policy and related security headers
+- HTTP method restrictions and security headers
 - Invalid request validation
 
 Synthetic rollout E2E
 ---------------------
-The same source was built as a statically linked Linux executable and run
-against a deterministic synthetic Codex home containing user, Guardian,
-subagent, archived, index, and SQLite data.
+The analyzer tests use testdata/demo_codex_home, which contains deterministic
+user, Guardian, subagent, archived, index, and SQLite data.
 
-Expected and observed values:
+Active-session test result:
 - Reported tokens:     9,150,000
 - User tokens:         7,200,000
 - Auto-review tokens:  1,550,000
@@ -83,74 +79,52 @@ Expected and observed values:
 - Guardian reviews:                 11
 - Compactions:                       2
 - Parse warnings:                    0
-- CSV UTF-8 BOM:                  PASS
-- Publication privacy scan:       PASS
 
-Local HTTP runtime E2E
-----------------------
-- Bound to 127.0.0.1:                PASS
-- Request without token returned 401: PASS
-- Authenticated report returned 200:  PASS
-- Report values matched CLI output:   PASS
-- Content-Security-Policy present:    PASS
-- X-Frame-Options=DENY:               PASS
-- X-Content-Type-Options=nosniff:     PASS
-- Shutdown endpoint stopped server:   PASS
+Documentation screenshot result, all-time with archived sessions:
+- Reported tokens:     9,850,000
+- User tokens:         7,900,000
+- Auto-review tokens:  1,550,000
+- Other subagent:        400,000
+- Auto-review ratio:       16.4% (rounded in UI)
+- Session rows:                      7
+- Command rows:                      7
 
-Browser UI smoke test
----------------------
-The production HTML, CSS, and JavaScript were rendered in Chromium using the
-actual generated report JSON. The host Chromium policy blocks loopback
-navigation in this test environment, so the UI fetch response was injected
-inside the Playwright test; the real loopback HTTP path was tested separately
-with curl as described above.
+Documentation validation
+------------------------
+- README relative links and images:               PASS
+- docs/USAGE_JA.md relative links and images:      PASS
+- Screenshot count:                                  7
+- PNG signature and dimensions:                   PASS
+- scripts/capture_screenshots.py syntax:          PASS
+- Screenshot regeneration from synthetic data:   PASS
+- JavaScript exceptions during rendering:        none
 
-Observed UI values:
-- Reported tokens:         9.15M
-- Auto-review tokens:      1.55M
-- Auto-review ratio:       17.7%
-- Session rows:            6
-- Command rows:            7
-- Publication mode:        enabled
-- JavaScript exceptions:   none
-- Full-page screenshot:    ui-preview.png
+The screenshots are generated from the actual production HTML, CSS, and
+JavaScript assets. A deterministic report generated by the application is
+injected into the page so the process does not depend on access to a local HTTP
+port. The production loopback HTTP handlers are exercised separately by Go
+server tests.
 
-Windows artifact inspection
+Windows artifact validation
 ---------------------------
-Primary EXE:
-  PE32+ executable for MS Windows 6.01 (GUI), x86-64, 8 sections
-  Subsystem: Windows GUI (2)
+The build scripts generated both artifacts successfully:
 
-Console EXE:
-  PE32+ executable for MS Windows 6.01 (console), x86-64, 8 sections
-  Subsystem: Windows CUI (3)
+- CodexScope-v1.0.1-windows-x64.exe
+  PE32+ executable, x86-64, Windows GUI subsystem
 
-Go metadata confirms:
-- GOOS=windows
-- GOARCH=amd64
-- CGO_ENABLED=0
-- trimpath=true
+- CodexScope-v1.0.1-windows-x64-console.exe
+  PE32+ executable, x86-64, Windows console subsystem
 
-A raw binary scan found none of the synthetic private names or build workspace
-paths used by the tests.
-
-SHA-256
--------
-GUI EXE:
-  e33924c739281fcede251363e2a925b0a4e9ea6bcb01d0520a9f8a1733221296
-
-Console EXE:
-  bd42566cefe8b2797cf24b48ce681a4ff47b7097ebfd81f2faf5f637a3f6a78e
-
-UI preview:
-  92a8ff94d8c269aab062096379da0054f070271ee8cfc77a6302dc818cdf5dde
+The generated SHA256SUMS.txt was checked successfully against both artifacts.
+Final release hashes are stored in the distribution package rather than this
+source-controlled report.
 
 Validation boundary
 -------------------
-The build host is Linux and Wine is not installed. Therefore the PE files were
-not executed on a Windows host in this environment. The Windows artifacts were
-cross-compiled from the tested source, inspected as x86-64 PE GUI/CUI files,
-and their Go build metadata was verified. Runtime behavior was exercised with
-the statically linked Linux build produced from the identical source tree.
+The build host is Linux and Wine is not installed. The Windows PE files were
+therefore not executed on a Windows host in this environment. Runtime behavior
+was tested through Go unit/integration tests and a Linux build from the same
+source. The Windows artifacts were cross-compiled and inspected for target
+architecture and subsystem.
 
 The EXE files are not code-signed. Windows SmartScreen may display a warning.

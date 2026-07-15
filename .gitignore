@@ -19,3 +19,7 @@ Thumbs.db
 # Temporary files
 *.tmp
 *.log
+# Documentation and tooling caches
+.tmp/
+__pycache__/
+*.pyc
