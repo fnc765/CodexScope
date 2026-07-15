@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <meta name="robots" content="noindex,nofollow">
+  <title>CodexScope</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/app.js"></script>
+</head>
+<body class="publication-mode">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">&gt;_</div>
+      <div>
+        <div class="brand-name">CodexScope</div>
+        <div class="brand-sub">Codex usage &amp; Auto-review analyzer</div>
+      </div>
+    </div>
+    <div class="top-actions no-print">
+      <button id="rescanButton" class="button primary" type="button">再解析</button>
+      <button id="exportJsonButton" class="button" type="button">JSON</button>
+      <button id="exportCsvButton" class="button" type="button">CSV</button>
+      <button id="printButton" class="button" type="button">印刷 / PDF</button>
+      <button id="shutdownButton" class="button danger" type="button">終了</button>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <section class="hero">
+      <div>
+        <p class="eyebrow">LOCAL-ONLY ANALYTICS</p>
+        <h1>Codexの消費構造を、<br><span>スレッド単位で分解する。</span></h1>
+        <p class="hero-copy">ローカルの rollout JSONL を読み取り、通常作業・Guardian Auto-review・その他サブエージェントを分離します。外部送信は行いません。</p>
+      </div>
+      <div class="scan-summary">
+        <div class="scan-dot" aria-hidden="true"></div>
+        <div>
+          <div id="scanStatus" class="scan-title">データを読み込み中</div>
+          <div id="scanMeta" class="scan-meta">—</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="filter-bar no-print" aria-label="レポート条件">
+      <label>
+        <span>期間</span>
+        <select id="daysSelect">
+          <option value="7">直近7日</option>
+          <option value="30" selected>直近30日</option>
+          <option value="90">直近90日</option>
+          <option value="365">直近1年</option>
+          <option value="0">全期間</option>
+        </select>
+      </label>
+      <label class="switch-label">
+        <input id="archivedToggle" type="checkbox">
+        <span class="switch" aria-hidden="true"></span>
+        <span>アーカイブを含む</span>
+      </label>
+      <label class="switch-label">
+        <input id="redactToggle" type="checkbox" checked>
+        <span class="switch" aria-hidden="true"></span>
+        <span>公開用匿名化</span>
+      </label>
+      <div class="filter-note">プロンプト本文・コマンド引数・秘密情報は表示しません。</div>
+    </section>
+
+    <div id="errorBanner" class="error-banner" role="alert" hidden></div>
+
+    <section id="emptyState" class="empty-state" hidden>
+      <div class="empty-icon">{ }</div>
+      <h2>解析できるセッションがありません</h2>
+      <p id="emptyMessage">Codexのデータディレクトリを確認してください。</p>
+    </section>
+
+    <section id="dashboard" hidden>
+      <section class="metric-grid" aria-label="主要指標">
+        <article class="metric-card featured">
+          <div class="metric-label">報告トークン</div>
+          <div id="totalTokens" class="metric-value">—</div>
+          <div id="totalTokensDetail" class="metric-detail">Codex token_count 合計</div>
+        </article>
+        <article class="metric-card">
+          <div class="metric-label">通常スレッド</div>
+          <div id="userTokens" class="metric-value">—</div>
+          <div id="userSessions" class="metric-detail">—</div>
+        </article>
+        <article class="metric-card review-card">
+          <div class="metric-label">Auto-review</div>
+          <div id="reviewTokens" class="metric-value">—</div>
+          <div id="reviewSessions" class="metric-detail">—</div>
+        </article>
+        <article class="metric-card">
+          <div class="metric-label">Auto-review比率</div>
+          <div id="reviewRatio" class="metric-value">—</div>
+          <div class="metric-detail">通常 + Auto-review を分母</div>
+        </article>
+        <article class="metric-card">
+          <div class="metric-label">Guardian審査</div>
+          <div id="reviewCount" class="metric-value">—</div>
+          <div id="reviewOutcomes" class="metric-detail">—</div>
+        </article>
+        <article class="metric-card">
+          <div class="metric-label">Compaction</div>
+          <div id="compactions" class="metric-value">—</div>
+          <div id="coverage" class="metric-detail">—</div>
+        </article>
+      </section>
+
+      <section class="panel chart-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="section-kicker">TREND</p>
+            <h2>日別トークン推移</h2>
+          </div>
+          <div class="legend" aria-label="凡例">
+            <span><i class="legend-user"></i>通常</span>
+            <span><i class="legend-review"></i>Auto-review</span>
+            <span><i class="legend-subagent"></i>その他Subagent</span>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="dailyChart" aria-label="日別トークン利用量グラフ"></canvas>
+          <div id="chartTooltip" class="chart-tooltip" hidden></div>
+        </div>
+        <div class="token-breakdown">
+          <div><span>Input</span><strong id="inputTokens">—</strong></div>
+          <div><span>Cached input <em>（Inputの内数）</em></span><strong id="cachedTokens">—</strong></div>
+          <div><span>Output</span><strong id="outputTokens">—</strong></div>
+          <div><span>Reasoning output</span><strong id="reasoningTokens">—</strong></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading table-heading">
+          <div>
+            <p class="section-kicker">SESSIONS</p>
+            <h2>スレッド別分析</h2>
+          </div>
+          <label class="search-box no-print">
+            <span aria-hidden="true">⌕</span>
+            <input id="sessionSearch" type="search" placeholder="タイトル・モデルを検索">
+          </label>
+        </div>
+        <div class="table-scroll">
+          <table id="sessionTable">
+            <thead>
+              <tr>
+                <th data-sort="title">セッション</th>
+                <th data-sort="category">区分</th>
+                <th class="number" data-sort="usage">スレッドトークン</th>
+                <th class="number" data-sort="review">Reviewトークン</th>
+                <th class="number" data-sort="ratio">Review率</th>
+                <th class="number" data-sort="reviews">審査</th>
+                <th data-sort="updated">更新</th>
+              </tr>
+            </thead>
+            <tbody id="sessionRows"></tbody>
+          </table>
+        </div>
+        <div id="sessionTableNote" class="panel-note"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="section-kicker">APPROVAL CANDIDATES</p>
+            <h2>繰り返し審査された操作</h2>
+          </div>
+          <p class="panel-description">引数とパスを除いたコマンド系列で集約。提案は自動適用されません。</p>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>操作系列</th>
+                <th class="number">回数</th>
+                <th class="number">承認</th>
+                <th class="number">拒否</th>
+                <th>分類</th>
+                <th>提案</th>
+              </tr>
+            </thead>
+            <tbody id="commandRows"></tbody>
+          </table>
+        </div>
+        <div id="commandEmpty" class="panel-note" hidden>対象期間にGuardian審査イベントはありません。</div>
+      </section>
+
+      <section class="panel local-only">
+        <div class="panel-heading">
+          <div>
+            <p class="section-kicker">DATA HEALTH</p>
+            <h2>ローカルデータ診断</h2>
+          </div>
+          <p id="codexHome" class="path-label">—</p>
+        </div>
+        <div id="diagnosticGrid" class="diagnostic-grid"></div>
+        <div id="sqliteList" class="sqlite-list"></div>
+      </section>
+
+      <section class="panel methodology-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="section-kicker">METHODOLOGY</p>
+            <h2>集計方法と限界</h2>
+          </div>
+        </div>
+        <ol id="methodologyList" class="methodology-list"></ol>
+      </section>
+    </section>
+  </main>
+
+  <footer>
+    <span id="versionLabel">CodexScope</span>
+    <span>127.0.0.1 のみで動作。Codexデータへの書き込みなし。</span>
+  </footer>
+</body>
+</html>

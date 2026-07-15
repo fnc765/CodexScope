@@ -1,0 +1,21 @@
+# Build outputs
+/dist/
+*.exe
+*.test
+*.out
+coverage*.txt
+
+# Local runtime data
+.codex/
+reports/
+CodexScope-url.txt
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.log
